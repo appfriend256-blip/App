@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InRide - West Bengal #1 Ride Sharing App</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; transition: background-color 1s ease; }
+        #map { height: 180px; width: 100%; border-radius: 1rem; z-index: 1; }
+    </style>
+</head>
+<body id="dynamicBody" class="bg-yellow-100 text-slate-900 min-h-screen flex flex-col relative pb-24" onclick="initAudioContext()">
+
+    <!-- 5 Seconds Splash Screen with Dynamic Logo & Bilingual Welcome -->
+    <div id="splashScreen" class="fixed inset-0 bg-yellow-400 z-50 flex flex-col items-center justify-center text-center p-6 space-y-4">
+        <div class="w-24 h-24 bg-yellow-700 text-white rounded-full flex items-center justify-center text-4xl font-bold shadow-2xl border-4 border-yellow-900 animate-bounce overflow-hidden" id="splashLogoContainer">
+            <i class="fa-solid fa-car" id="splashLogoIcon"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold text-yellow-950 tracking-wide">InRide West Bengal</h1>
+        <p class="text-xs font-bold text-yellow-900">Public Service Agency | Creator: Jayanta Kirtania</p>
+        <p class="text-[11px] text-yellow-950 italic">রিয়েল-টাইম সিস্টেম লোড হচ্ছে...</p>
+    </div>
+
+    <!-- PWA / App Install Banner -->
+    <div class="bg-yellow-600 text-white px-4 py-2.5 flex justify-between items-center text-xs font-bold shadow-lg z-40 border-b border-yellow-700">
+        <span class="flex items-center space-x-2"><i class="fa-solid fa-cloud-arrow-down text-base text-yellow-300"></i> <span>InRide PWA App</span></span>
+        <button id="installAppBtn" onclick="installPWAApp()" class="bg-black text-yellow-300 px-3 py-1.5 rounded-xl shadow hover:bg-slate-900 transition text-xs uppercase font-extrabold tracking-wider border border-yellow-400">
+            <i class="fa-solid fa-download"></i> Install App
+        </button>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-yellow-300/95 backdrop-blur border-b border-yellow-400 p-4 flex justify-between items-center shadow-md sticky top-0 z-30">
+        <div class="flex items-center space-x-3 cursor-pointer" onclick="handleLogoClicks()">
+            <div id="headerLogoBox" class="w-10 h-10 bg-yellow-600 text-white rounded-full flex items-center justify-center text-lg font-bold shadow border-2 border-yellow-700 overflow-hidden">
+                <i class="fa-solid fa-car" id="headerLogoIcon"></i>
+            </div>
+            <div>
+                <h2 class="text-base font-bold text-yellow-950 leading-tight">InRide</h2>
+                <p class="text-[10px] text-yellow-800 font-medium">Public Service Agency | Jayanta Kirtania</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-2">
+            <button onclick="switchTab('customer');" id="btnCust" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-yellow-700 text-white transition shadow">Customer</button>
+            <button onclick="switchTab('driver');" id="btnDriver" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-yellow-200 text-yellow-900 transition">Driver</button>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-md w-full mx-auto p-4 flex flex-col space-y-4">
+
+        <!-- Customer Panel -->
+        <div id="customerPanel" class="space-y-4">
+            <!-- Customer Registration/Memory Box -->
+            <div id="custRegBox" class="bg-white/95 border border-yellow-300 p-3 rounded-2xl shadow-md space-y-2">
+                <h3 class="text-xs font-bold text-yellow-900"><i class="fa-solid fa-user"></i> Customer Details</h3>
+                <input type="text" id="custName" placeholder="Your Name" class="w-full bg-yellow-50 border rounded-xl px-3 py-1.5 text-xs">
+                <input type="text" id="custPhone" placeholder="Phone Number" class="w-full bg-yellow-50 border rounded-xl px-3 py-1.5 text-xs">
+                <button onclick="saveCustomerMemory()" class="w-full bg-yellow-600 text-white text-xs font-bold py-1.5 rounded-xl shadow">Save & Continue</button>
+            </div>
+
+            <!-- Booking Type Toggle (Instant / Advanced / Parcel / Emergency) -->
+            <div class="grid grid-cols-4 gap-1 bg-yellow-200/80 p-1 rounded-xl text-[10px] font-bold text-center">
+                <button onclick="setBookingType('instant')" id="bTypeInstant" class="bg-yellow-700 text-white py-1.5 rounded-lg shadow">Instant</button>
+                <button onclick="setBookingType('advance')" id="bTypeAdvance" class="bg-yellow-100 text-yellow-900 py-1.5 rounded-lg">Advance</button>
+                <button onclick="setBookingType('parcel')" id="bTypeParcel" class="bg-yellow-100 text-yellow-900 py-1.5 rounded-lg">Parcel</button>
+                <button onclick="setBookingType('emergency')" id="bTypeEmergency" class="bg-yellow-100 text-yellow-900 py-1.5 rounded-lg">Emergency</button>
+            </div>
+
+            <!-- Advance Booking Inputs (Hidden by default) -->
+            <div id="advanceBookingBox" class="hidden bg-white/95 border border-yellow-300 p-3 rounded-xl space-y-2 text-xs">
+                <p class="font-bold text-yellow-900">Advanced Schedule:</p>
+                <div class="flex space-x-2">
+                    <input type="date" id="advDate" class="w-1/2 bg-yellow-50 border rounded-lg p-1.5">
+                    <input type="time" id="advTime" class="w-1/2 bg-yellow-50 border rounded-lg p-1.5">
+                </div>
+            </div>
+
+            <!-- Parcel / Emergency Extra Input Box -->
+            <div id="extraBookingBox" class="hidden bg-white/95 border border-yellow-300 p-3 rounded-xl space-y-2 text-xs">
+                <p id="extraBoxTitle" class="font-bold text-yellow-900">Details:</p>
+                <input type="text" id="extraDetailsInput" placeholder="Item details or emergency patient info..." class="w-full bg-yellow-50 border rounded-lg p-2">
+            </div>
+
+            <div class="bg-white/95 border border-yellow-300 rounded-2xl p-3 shadow-lg space-y-2 backdrop-blur">
+                <div class="flex justify-between items-center text-xs">
+                    <span class="text-yellow-900 font-bold"><i class="fa-solid fa-location-dot"></i> Select Destination</span>
+                    <button onclick="getCurrentGPSLocation()" class="text-yellow-800 font-bold hover:underline"><i class="fa-solid fa-crosshairs"></i> Auto GPS</button>
+                </div>
+                <div id="map"></div>
+                
+                <div class="space-y-2 pt-1">
+                    <div class="flex items-center bg-yellow-50 border border-yellow-200 rounded-xl px-3 py-2 text-xs">
+                        <span class="text-yellow-800 font-bold w-16">Pickup:</span>
+                        <input type="text" id="pickupInput" value="Fetching GPS..." class="w-full bg-transparent focus:outline-none text-slate-800 font-medium">
+                    </div>
+                    <div class="flex items-center bg-yellow-50 border border-yellow-200 rounded-xl px-3 py-2 text-xs">
+                        <span class="text-yellow-800 font-bold w-16">Drop:</span>
+                        <input type="text" id="dropInputManual" placeholder="Tap map for drop location..." class="w-full bg-transparent focus:outline-none text-slate-800 font-medium">
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-center text-xs px-1 font-bold">
+                    <span id="locationStatus" class="text-slate-700">Distance: 0 km</span>
+                    <span id="fareCalcText" class="text-yellow-900 text-sm">Fare: ₹0</span>
+                </div>
+            </div>
+
+            <!-- Specific Vehicle Selection Grid -->
+            <div id="vehicleGridContainer" class="grid grid-cols-3 gap-2"></div>
+
+            <!-- Confirm Booking CTA -->
+            <button onclick="confirmBookingRide()" class="w-full bg-yellow-500 hover:bg-yellow-600 text-black font-extrabold py-3.5 rounded-xl shadow-lg transition text-xs tracking-wider uppercase border border-yellow-700">
+                Confirm Booking & Find Driver
+            </button>
+        </div>
+
+        <!-- Driver Panel -->
+        <div id="driverPanel" class="hidden space-y-4">
+            <div class="bg-white/95 border border-yellow-300 p-4 rounded-2xl shadow-lg space-y-3 backdrop-blur">
+                <h3 class="text-xs font-bold text-yellow-900"><i class="fa-solid fa-id-card"></i> Driver Registration & WhatsApp Proof</h3>
+                <input type="text" id="driverName" placeholder="Driver Full Name" class="w-full bg-yellow-50 border rounded-xl px-3 py-2 text-xs text-slate-800">
+                <input type="text" id="driverPhone" placeholder="Phone Number" class="w-full bg-yellow-50 border rounded-xl px-3 py-2 text-xs text-slate-800">
+                <input type="text" id="driverVehicle" placeholder="Vehicle & Number" class="w-full bg-yellow-50 border rounded-xl px-3 py-2 text-xs text-slate-800">
+                <p class="text-[10px] text-slate-500">ডকুমেন্টস এবং পেমেন্ট স্ক্রিনশট WhatsApp এ পাঠাতে হবে:</p>
+                <button onclick="submitDriverWhatsApp()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs transition shadow flex items-center justify-center space-x-2">
+                    <i class="fa-brands fa-whatsapp text-sm"></i> <span>Send Docs to WhatsApp</span>
+                </button>
+            </div>
+
+            <!-- Real-time Incoming Live Rides for Drivers -->
+            <div class="bg-white/95 border border-yellow-300 p-4 rounded-2xl shadow-lg space-y-2 backdrop-blur">
+                <h3 class="text-xs font-bold text-yellow-900"><i class="fa-solid fa-list-check"></i> Driver Dashboard & Live Rides</h3>
+                <div id="driverStatusDisplay" class="text-xs font-bold text-rose-600 pb-1">Status: Pending Admin Approval</div>
+                <div id="liveRidesListDriver" class="space-y-2 max-h-56 overflow-y-auto text-xs">
+                    <p class="text-slate-500 italic">অ্যাডমিন অ্যাপ্রুভ করলে লাইভ রাইড দেখতে পাবেন...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Half-Display Searching Modal with Animation -->
+        <div id="searchingModal" class="hidden fixed bottom-0 left-0 right-0 bg-yellow-950 text-white z-50 p-5 rounded-t-3xl shadow-2xl border-t-4 border-yellow-400 flex flex-col items-center text-center space-y-3">
+            <div class="w-12 h-12 border-4 border-yellow-400 border-t-transparent rounded-full animate-spin"></div>
+            <h3 class="text-base font-bold text-yellow-300">রিয়েল-টাইম ড্রাইভার খোঁজা হচ্ছে...</h3>
+            <p id="searchingSubText" class="text-xs text-slate-300">কাছাকাছি ড্রাইভারের কাছে নোটিফিকেশন পাঠানো হয়েছে।</p>
+            <button onclick="cancelSearching()" class="bg-red-600 text-white px-4 py-1.5 rounded-xl text-xs font-bold">Cancel via WhatsApp</button>
+        </div>
+
+        <!-- Admin Master Modal (5 Clicks on Logo) -->
+        <div id="adminModal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+            <div class="bg-white border border-yellow-400 w-full max-w-lg rounded-2xl p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+                <div class="flex justify-between items-center border-b border-yellow-100 pb-3">
+                    <h3 class="font-bold text-yellow-950 text-xs"><i class="fa-solid fa-shield-halved"></i> Admin Master Control Panel</h3>
+                    <button onclick="closeAdmin()" class="text-slate-500 hover:text-black"><i class="fa-solid fa-xmark text-base"></i></button>
+                </div>
+                <div id="adminLoginBox" class="space-y-3">
+                    <input type="password" id="adminPass" placeholder="Enter Admin Password" class="w-full bg-yellow-50 border rounded-xl px-3 py-2 text-xs text-slate-800">
+                    <button onclick="verifyAdmin()" class="w-full bg-yellow-500 font-bold py-2 rounded-xl text-xs text-black shadow">Login Admin</button>
+                </div>
+                <div id="adminDashboard" class="hidden space-y-4 text-xs">
+                    <!-- Logo Upload Section -->
+                    <div class="bg-yellow-50 p-3 rounded-xl border space-y-2">
+                        <p class="font-bold text-yellow-950">Upload App Logo:</p>
+                        <input type="file" id="adminLogoInput" accept="image/*" class="w-full text-xs">
+                        <button onclick="saveAdminLogo()" class="bg-yellow-600 text-white px-3 py-1.5 rounded-lg font-bold">Update Logo</button>
+                    </div>
+
+                    <!-- Pricing & Surge Control -->
+                    <div class="bg-yellow-50 p-3 rounded-xl border space-y-2">
+                        <p class="font-bold text-yellow-950">Fare & Surge Pricing Multiplier (%):</p>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-slate-700">Surge/Night/Rain Extra (%):</span>
+                            <input type="number" id="surgePercentInput" value="0" class="w-20 bg-white border rounded p-1">
+                            <button onclick="saveSurgeMultiplier()" class="bg-black text-yellow-300 px-3 py-1.5 rounded font-bold">Apply Surge</button>
+                        </div>
+                    </div>
+
+                    <!-- Manage Vehicle Fares -->
+                    <div class="bg-yellow-50 p-3 rounded-xl border space-y-2">
+                        <p class="font-bold text-yellow-950">Edit Vehicle Base Fares:</p>
+                        <div id="adminVehicleEditList" class="space-y-1"></div>
+                    </div>
+
+                    <!-- Pending Drivers Approvals -->
+                    <div class="bg-yellow-50 p-3 rounded-xl border space-y-2">
+                        <p class="font-bold text-yellow-950">Pending Drivers Approval:</p>
+                        <div id="adminDriverApprovalList" class="space-y-2 max-h-40 overflow-y-auto"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Firebase & Leaflet SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // Firebase Config (business-mart-ce95b)
+        const firebaseConfig = {
+          apiKey: "AIzaSyDb6B5ApA4W-wwk9tuoyl2rBkxpUideN2s",
+          authDomain: "business-mart-ce95b.firebaseapp.com",
+          databaseURL: "https://business-mart-ce95b-default-rtdb.firebaseio.com",
+          projectId: "business-mart-ce95b",
+          storageBucket: "business-mart-ce95b.firebasestorage.app",
+          messagingSenderId: "170861890839",
+          appId: "1:170861890839:web:a4b5f76880e451f4533b52",
+          measurementId: "G-MPWRDJSKY0"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        const adminWhatsAppNumber = "918343088730";
+
+        // Vehicle Pricing & Services
+        let vehiclePricing = [
+            { name: 'Bike', baseKm: 3, baseFare: 30, rateAfter: 10, icon: 'fa-motorcycle' },
+            { name: 'Toto', baseKm: 2, baseFare: 20, rateAfter: 8, icon: 'fa-shuttle-van' },
+            { name: 'Auto', baseKm: 2, baseFare: 50, rateAfter: 14, icon: 'fa-taxi' },
+            { name: '4 Wheeler', baseKm: 3, baseFare: 99, rateAfter: 18, icon: 'fa-car' },
+            { name: 'Lorry', baseKm: 2, baseFare: 150, rateAfter: 25, icon: 'fa-truck' },
+            { name: 'Parcel', baseKm: 2, baseFare: 60, rateAfter: 12, icon: 'fa-box' },
+            { name: 'Emergency', baseKm: 1, baseFare: 200, rateAfter: 30, icon: 'fa-truck-medical' }
+        ];
+
+        let selectedVehicle = vehiclePricing[0];
+        let calculatedDistanceKm = 0;
+        let activeRideKey = null;
+        let currentBookingType = 'instant';
+        let globalSurgeMultiplier = 1.0;
+
+        // Load Custom Logo & Pricing from LocalStorage / Firebase
+        let customLogoUrl = localStorage.getItem('inride_logo') || '';
+        if(customLogoUrl) applyLogoToUI(customLogoUrl);
+
+        function applyLogoToUI(url) {
+            document.getElementById('splashLogoContainer').innerHTML = `<img src="${url}" class="w-full h-full object-cover">`;
+            document.getElementById('headerLogoBox').innerHTML = `<img src="${url}" class="w-full h-full object-cover">`;
+        }
+
+        // Customer & Driver Memory Persistence
+        let savedCust = JSON.parse(localStorage.getItem('inride_cust')) || { name: '', phone: '' };
+        if(savedCust.name) {
+            document.getElementById('custName').value = savedCust.name;
+            document.getElementById('custPhone').value = savedCust.phone;
+            document.getElementById('custRegBox').classList.add('hidden');
+        }
+
+        let savedDrv = JSON.parse(localStorage.getItem('inride_drv')) || { name: '', phone: '', vehicle: '', approved: false };
+        if(savedDrv.name) {
+            document.getElementById('driverName').value = savedDrv.name;
+            document.getElementById('driverPhone').value = savedDrv.phone;
+            document.getElementById('driverVehicle').value = savedDrv.vehicle;
+            if(savedDrv.approved) {
+                document.getElementById('driverStatusDisplay').innerText = "Status: Approved & Active";
+                document.getElementById('driverStatusDisplay').className = "text-xs font-bold text-emerald-600 pb-1";
+            }
+        }
+
+        function saveCustomerMemory() {
+            let name = document.getElementById('custName').value;
+            let phone = document.getElementById('custPhone').value;
+            if(!name || !phone) { alert("নাম ও ফোন নম্বর দিন।"); return; }
+            savedCust = { name, phone };
+            localStorage.setItem('inride_cust', JSON.stringify(savedCust));
+            document.getElementById('custRegBox').classList.add('hidden');
+            speakText("কাস্টমার রেজিস্ট্রেশন সফল হয়েছে।");
+        }
+
+        function setBookingType(type) {
+            currentBookingType = type;
+            ['instant', 'advance', 'parcel', 'emergency'].forEach(t => {
+                let btn = document.getElementById('bType' + t.charAt(0).toUpperCase() + t.slice(1));
+                if(btn) btn.className = (t === type) ? 'bg-yellow-700 text-white py-1.5 rounded-lg shadow' : 'bg-yellow-100 text-yellow-900 py-1.5 rounded-lg';
+            });
+            document.getElementById('advanceBookingBox').classList.toggle('hidden', type !== 'advance');
+            document.getElementById('extraBookingBox').classList.toggle('hidden', type !== 'parcel' && type !== 'emergency');
+            if(type === 'parcel') document.getElementById('extraBoxTitle').innerText = "Parcel Item Details:";
+            if(type === 'emergency') document.getElementById('extraBoxTitle').innerText = "Emergency / Hospital Details:";
+        }
+
+        function renderVehicleGrid() {
+            let gridHTML = '';
+            vehiclePricing.forEach((v) => {
+                let isSelected = (v.name === selectedVehicle.name) ? 'border-yellow-600 border-2 bg-yellow-50' : 'border-yellow-300 bg-white/95';
+                gridHTML += `
+                    <div onclick="selectVehicle('${v.name}')" class="${isSelected} p-2.5 rounded-xl text-center cursor-pointer shadow transition">
+                        <i class="fa-solid ${v.icon} text-lg text-yellow-700 mb-1"></i>
+                        <p class="text-xs font-bold">${v.name}</p>
+                        <p class="text-[9px] text-slate-600">Base: ₹${v.baseFare}</p>
+                    </div>
+                `;
+            });
+            document.getElementById('vehicleGridContainer').innerHTML = gridHTML;
+            updateFareDisplay();
+        }
+
+        function selectVehicle(name) {
+            selectedVehicle = vehiclePricing.find(v => v.name === name);
+            renderVehicleGrid();
+            speakText(`${name} সিলেক্ট করা হয়েছে`);
+        }
+
+        function updateFareDisplay() {
+            let totalFare = selectedVehicle.baseFare;
+            if (calculatedDistanceKm > selectedVehicle.baseKm) {
+                let extraKm = calculatedDistanceKm - selectedVehicle.baseKm;
+                totalFare = Math.round(selectedVehicle.baseFare + (extraKm * selectedVehicle.rateAfter));
+            }
+            totalFare = Math.round(totalFare * globalSurgeMultiplier);
+            document.getElementById('fareCalcText').innerText = `Fare: ₹${totalFare} (${calculatedDistanceKm} km)`;
+        }
+
+        // Multi-Color Background Rotation (Every 5 seconds)
+        const multiColors = [
+            'bg-yellow-100', 'bg-slate-900 text-yellow-300', 'bg-red-100', 
+            'bg-blue-100', 'bg-emerald-100', 'bg-pink-100', 'bg-purple-100', 'bg-amber-200'
+        ];
+        let colorIdx = 0;
+        setInterval(() => {
+            colorIdx = (colorIdx + 1) % multiColors.length;
+            document.getElementById('dynamicBody').className = `${multiColors[colorIdx]} min-h-screen flex flex-col relative pb-24`;
+        }, 5000);
+
+        // Splash Screen & Bilingual Time-based Greeting
+        window.addEventListener('load', () => {
+            getCurrentGPSLocation();
+            renderVehicleGrid();
+            setTimeout(() => {
+                document.getElementById('splashScreen').style.display = 'none';
+                playTimeBasedGreeting();
+            }, 5000);
+        });
+
+        function playTimeBasedGreeting() {
+            let hour = new Date().getHours();
+            let greetingBn = "শুভ সকাল";
+            let greetingHi = "शुभ प्रभात";
+            if(hour >= 12 && hour < 17) { greetingBn = "শুভ দুপুর"; greetingHi = "शुभ दोपहर"; }
+            else if(hour >= 17 && hour < 21) { greetingBn = "শুভ সন্ধ্যা"; greetingHi = "शुभ संध्या"; }
+            else if(hour >= 21 || hour < 4) { greetingBn = "শুভ রাত্রি"; greetingHi = "शुभ रात्रि"; }
+
+            let msgBn = `${greetingBn}! ইনরাইড ওয়েব অ্যাপ্লিকেশনে আপনাকে স্বাগতম। এটি তৈরি করেছেন জয়ন্ত কীর্তনীয়া, পাবলিক সার্ভিস এজেন্সি, ওয়েস্ট বেঙ্গল। আমাদের সার্ভিস ব্যবহার করার জন্য আপনাকে অনেক ধন্যবাদ।`;
+            let msgHi = `${greetingHi}! ইনরাইড ऐप में आपका स्वागत है। इसे जयंत कीर्तनिय ने वेस्ट बंगाल से तैयार किया है। हमारी सेवा का उपयोग करने के लिए धन्यवाद।`;
+            speakBilingual(msgBn, msgHi);
+        }
+
+        function initAudioContext() {
+            if ('speechSynthesis' in window && !window.audioInitialized) { window.audioInitialized = true; }
+        }
+
+        function speakText(text, lang='bn-IN') {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                let utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = lang;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function speakBilingual(textBn, textHi) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                let u1 = new SpeechSynthesisUtterance(textBn);
+                u1.lang = 'bn-IN';
+                let u2 = new SpeechSynthesisUtterance(textHi);
+                u2.lang = 'hi-IN';
+                window.speechSynthesis.speak(u1);
+                window.speechSynthesis.speak(u2);
+            }
+        }
+
+        // PWA Install Prompt
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            document.getElementById('installAppBtn').style.display = 'block';
+        });
+
+        function installPWAApp() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        speakText("ইনরাইড অ্যাপ সফলভাবে ইনস্টল করা হয়েছে");
+                    }
+                    deferredPrompt = null;
+                });
+            } else {
+                alert("ব্রাউজারের মেনু থেকে 'Add to Home Screen' বা 'Install App' সিলেক্ট করুন।");
+                speakText("ব্রাউজার মেনু থেকে অ্যাপ ইনস্টল করুন");
+            }
+        }
+
+        // Logo 5-Clicks Admin Trigger
+        let logoClickCount = 0;
+        function handleLogoClicks() {
+            logoClickCount++;
+            if (logoClickCount >= 5) {
+                logoClickCount = 0;
+                document.getElementById('adminModal').classList.remove('hidden');
+                loadAdminPanelData();
+                speakText("অ্যাডমিন প্যানেল খোলা হয়েছে");
+            }
+        }
+        function closeAdmin() { document.getElementById('adminModal').classList.add('hidden'); }
+
+        // Leaflet Map Init
+        let map = L.map('map').setView([22.5726, 88.3639], 14);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+        let pickupLat = 22.5726, pickupLng = 88.3639;
+        let pickupMarker = L.marker([pickupLat, pickupLng]).addTo(map).bindPopup("Your Location").openPopup();
+        let dropMarker = null, routeLine = null;
+
+        function getCurrentGPSLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(position => {
+                    pickupLat = position.coords.latitude;
+                    pickupLng = position.coords.longitude;
+                    map.setView([pickupLat, pickupLng], 15);
+                    pickupMarker.setLatLng([pickupLat, pickupLng]);
+                    document.getElementById('pickupInput').value = `GPS (${pickupLat.toFixed(3)}, ${pickupLng.toFixed(3)})`;
+                }, () => {
+                    document.getElementById('pickupInput').value = "West Bengal (Default)";
+                });
+            }
+        }
+
+        map.on('click', function(e) {
+            let lat = e.latlng.lat, lng = e.latlng.lng;
+            if (dropMarker) map.removeLayer(dropMarker);
+            dropMarker = L.marker([lat, lng]).addTo(map).bindPopup("Drop Location").openPopup();
+            document.getElementById('dropInputManual').value = `Lat: ${lat.toFixed(3)}, Lng: ${lng.toFixed(3)}`;
+            
+            let R = 6371;
+            let dLat = (lat - pickupLat) * (Math.PI/180);
+            let dLon = (lng - pickupLng) * (Math.PI/180);
+            let a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(pickupLat*(Math.PI/180)) * Math.cos(lat*(Math.PI/180)) * Math.sin(dLon/2) * Math.sin(dLon/2);
+            calculatedDistanceKm = parseFloat((R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)))).toFixed(1));
+            if(calculatedDistanceKm < 1) calculatedDistanceKm = 1;
+
+            document.getElementById('locationStatus').innerText = `Distance: ${calculatedDistanceKm} km`;
+            if (routeLine) map.removeLayer(routeLine);
+            routeLine = L.polyline([[pickupLat, pickupLng], [lat, lng]], {color: '#ca8a04', weight: 4}).addTo(map);
+            updateFareDisplay();
+        });
+
+        function switchTab(tab) {
+            if(tab === 'customer') {
+                document.getElementById('customerPanel').classList.remove('hidden');
+                document.getElementById('driverPanel').classList.add('hidden');
+                document.getElementById('btnCust').className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-yellow-700 text-white transition shadow';
+                document.getElementById('btnDriver').className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-yellow-200 text-yellow-900 transition';
+            } else {
+                document.getElementById('customerPanel').classList.add('hidden');
+                document.getElementById('driverPanel').classList.remove('hidden');
+                document.getElementById('btnDriver').className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-yellow-700 text-white transition shadow';
+                document.getElementById('btnCust').className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-yellow-200 text-yellow-900 transition';
+                loadRealtimeDriverRides();
+            }
+        }
+
+        // Booking & Firebase Real-time
+        function confirmBookingRide() {
+            if(!savedCust.name) { alert("প্রথমে কাস্টমার ডিটেইলস দিন।"); return; }
+            let dropVal = document.getElementById('dropInputManual').value;
+            if(!dropVal) { alert("দয়া করে ড্রপ লোকেশন সিলেক্ট করুন।"); return; }
+            
+            document.getElementById('searchingModal').classList.remove('hidden');
+            speakBilingual("ড্রাইভার খোঁজা হচ্ছে...", "ड्राइवर खोजा जा रहा है...");
+
+            let totalFare = selectedVehicle.baseFare;
+            if (calculatedDistanceKm > selectedVehicle.baseKm) {
+                totalFare = Math.round(selectedVehicle.baseFare + ((calculatedDistanceKm - selectedVehicle.baseKm) * selectedVehicle.rateAfter));
+            }
+            totalFare = Math.round(totalFare * globalSurgeMultiplier);
+
+            let extraInfo = '';
+            if(currentBookingType === 'advance') extraInfo = `Advance: ${document.getElementById('advDate').value} ${document.getElementById('advTime').value}`;
+            if(currentBookingType === 'parcel' || currentBookingType === 'emergency') extraInfo = document.getElementById('extraDetailsInput').value;
+
+            let rideRef = db.ref('liveRides').push({
+                custName: savedCust.name,
+                custPhone: savedCust.phone,
+                vehicle: selectedVehicle.name,
+                type: currentBookingType,
+                extraInfo: extraInfo,
+                distance: calculatedDistanceKm,
+                fare: totalFare,
+                drop: dropVal,
+                timestamp: Date.now(),
+                status: 'pending'
+            });
+            activeRideKey = rideRef.key;
+
+            db.ref(`liveRides/${activeRideKey}`).on('value', snap => {
+                let r = snap.val();
+                if(r && r.status === 'accepted') {
+                    document.getElementById('searchingModal').classList.add('hidden');
+                    alert(`Driver Accepted! Name: ${r.driverName}, Phone: ${r.driverPhone}. OTP: ${r.otp}`);
+                    speakBilingual(`ড্রাইভার রাইড গ্রহণ করেছে। আপনার ওটিপি ${r.otp}`, `ड्राइवर ने राइड स्वीकार कर लिया है।`);
+                } else if(r && r.status === 'completed') {
+                    alert(`Ride Completed! Total Fare ₹${r.fare} collected.`);
+                    speakBilingual(`রাইড সম্পন্ন হয়েছে। ইনরাইড ব্যবহার করার জন্য ধন্যবাদ।`, `राइड पूरी हो गई है। धन्यवाद।`);
+                    db.ref(`liveRides/${activeRideKey}`).remove();
+                }
+            });
+        }
+
+        function cancelSearching() {
+            if(activeRideKey) db.ref(`liveRides/${activeRideKey}`).remove();
+            document.getElementById('searchingModal').classList.add('hidden');
+            window.open(`https://wa.me/${adminWhatsAppNumber}?text=` + encodeURIComponent(`Hello Admin, Cancel booking for Name: ${savedCust.name}, Phone: ${savedCust.phone}`), '_blank');
+        }
+
+        // Driver Side Realtime Sync & Instant UI Update
+        function loadRealtimeDriverRides() {
+            // Check approval status live from Firebase database
+            db.ref('drivers').orderByChild('phone').equalTo(savedDrv.phone).once('value', snap => {
+                let data = snap.val();
+                if(data) {
+                    for(let k in data) {
+                        if(data[k].approved) {
+                            savedDrv.approved = true;
+                            localStorage.setItem('inride_drv', JSON.stringify(savedDrv));
+                            document.getElementById('driverStatusDisplay').innerText = "Status: Approved & Active";
+                            document.getElementById('driverStatusDisplay').className = "text-xs font-bold text-emerald-600 pb-1";
+                        }
+                    }
+                }
+
+                if(!savedDrv.approved) {
+                    document.getElementById('liveRidesListDriver').innerHTML = `<p class="text-rose-600 font-bold">অ্যাডমিন আপনার আইডি এখনও অ্যাপ্রুভ করেনি। আইডি অ্যাপ্রুভ হলে লাইভ রাইড দেখতে পাবেন।</p>`;
+                    return;
+                }
+
+                db.ref('liveRides').on('value', snapshot => {
+                    let container = document.getElementById('liveRidesListDriver');
+                    let rData = snapshot.val();
+                    if(!rData) {
+                        container.innerHTML = `<p class="text-slate-500 italic">কোনো নতুন রাইড নেই। অটো সার্চিং চলছে...</p>`;
+                        return;
+                    }
+                    let html = '';
+                    for(let key in rData) {
+                        let r = rData[key];
+                        if(r.status === 'pending') {
+                            html += `
+                                <div class="bg-yellow-50 p-3 rounded-xl border border-yellow-200 space-y-2">
+                                    <div><b>Customer:</b> ${r.custName} (${r.custPhone})</div>
+                                    <div><b>Type:</b> ${r.type.toUpperCase()} | <b>Vehicle:</b> ${r.vehicle} (${r.distance} km)</div>
+                                    <div class="text-emerald-700 font-bold">Fare: ₹${r.fare} | Drop: ${r.drop}</div>
+                                    <button onclick="acceptRideByDriver('${key}')" class="w-full bg-emerald-600 text-white py-2 rounded-lg font-bold shadow">Accept Ride & Send OTP</button>
+                                </div>
+                            `;
+                        }
+                    }
+                    container.innerHTML = html || `<p class="text-slate-500 italic">অপেক্ষমাণ রাইড নেই...</p>`;
+                });
+            });
+        }
+
+        function acceptRideByDriver(key) {
+            let otp = Math.floor(1000 + Math.random() * 9000);
+            db.ref(`liveRides/${key}`).update({
+                status: 'accepted',
+                otp: otp,
+                driverName: savedDrv.name,
+                driverPhone: savedDrv.phone
+            });
+            alert(`Ride Accepted! OTP: ${otp}`);
+            speakBilingual("রাইড একসেপ্ট করা হয়েছে।", "राइड स्वीकार की गई।");
+        }
+
+        // Driver WhatsApp Submission
+        function submitDriverWhatsApp() {
+            let name = document.getElementById('driverName').value;
+            let phone = document.getElementById('driverPhone').value;
+            let vehicle = document.getElementById('driverVehicle').value;
+            if(!name || !phone || !vehicle) { alert("সব তথ্য দিন।"); return; }
+
+            savedDrv = { name, phone, vehicle, approved: false };
+            localStorage.setItem('inride_drv', JSON.stringify(savedDrv));
+
+            db.ref('pendingDrivers').push({ name, phone, vehicle, timestamp: Date.now() });
+            db.ref('drivers').push({ name, phone, vehicle, approved: false, timestamp: Date.now() });
+
+            let msg = `Hello Admin, Driver Registration: Name: ${name}, Phone: ${phone}, Vehicle: ${vehicle}. Attached documents & payment screenshot for InRide verification.`;
+            window.open(`https://wa.me/${adminWhatsAppNumber}?text=` + encodeURIComponent(msg), '_blank');
+            speakBilingual("ড্রাইভার রেজিস্ট্রেশন তথ্য হোয়াটসঅ্যাপে পাঠানো হয়েছে", "व्हाट्सएप पर भेज दिया गया है।");
+        }
+
+        // Admin Verification & Master Panel
+        function verifyAdmin() {
+            let pass = document.getElementById('adminPass').value;
+            if(pass === '78764825500') {
+                document.getElementById('adminLoginBox').classList.add('hidden');
+                document.getElementById('adminDashboard').classList.remove('hidden');
+                loadAdminPanelData();
+                speakBilingual("অ্যাডমিন লগইন সফল", "एडमिन लॉगिन सफल");
+            } else { alert("ভুল পাসওয়ার্ড!"); }
+        }
+
+        function loadAdminPanelData() {
+            // Pending Drivers
+            db.ref('pendingDrivers').on('value', snap => {
+                let data = snap.val();
+                let container = document.getElementById('adminDriverApprovalList');
+                if(!data) { container.innerHTML = '<p class="text-slate-500 italic">No pending drivers</p>'; return; }
+                let html = '';
+                for(let k in data) {
+                    let d = data[k];
+                    html += `
+                        <div class="bg-white p-2.5 rounded border flex justify-between items-center">
+                            <div><b>${d.name}</b> (${d.phone})<br><span class="text-[10px]">${d.vehicle}</span></div>
+                            <div class="space-x-1">
+                                <button onclick="approveDriver('${k}', '${d.phone}')" class="bg-emerald-600 text-white px-2 py-1 rounded font-bold">Approve</button>
+                                <button onclick="deleteDriver('${k}')" class="bg-red-600 text-white px-2 py-1 rounded font-bold">Delete</button>
+                            </div>
+                        </div>
+                    `;
+                }
+                container.innerHTML = html;
+            });
+
+            // Vehicle Fares Editor List
+            let editHtml = '';
+            vehiclePricing.forEach((v, idx) => {
+                editHtml += `
+                    <div class="flex justify-between items-center bg-white p-2 rounded border text-xs">
+                        <span><b>${v.name}</b></span>
+                        <span>Base: ₹<input type="number" id="baseFare_${idx}" value="${v.baseFare}" class="w-14 border rounded p-0.5"></span>
+                        <button onclick="updateVehicleFare(${idx})" class="bg-blue-600 text-white px-2 py-1 rounded">Save</button>
+                    </div>
+                `;
+            });
+            document.getElementById('adminVehicleEditList').innerHTML = editHtml;
+        }
+
+        function approveDriver(key, phone) {
+            db.ref('pendingDrivers/' + key).remove();
+            // Update in drivers table
+            db.ref('drivers').orderByChild('phone').equalTo(phone).once('value', snap => {
+                let d = snap.val();
+                if(d) {
+                    for(let k in d) {
+                        db.ref(`drivers/${k}`).update({ approved: true });
+                    }
+                }
+            });
+            alert("Driver Approved Successfully! Driver page will instantly update.");
+            speakBilingual("ড্রাইভার অ্যাপ্রুভ করা হয়েছে", "ड्राइवर स्वीकृत");
+        }
+
+        function deleteDriver(key) {
+            db.ref('pendingDrivers/' + key).remove();
+            alert("Driver Removed / Suspended.");
+        }
+
+        function updateVehicleFare(idx) {
+            let newBase = parseInt(document.getElementById(`baseFare_${idx}`).value);
+            vehiclePricing[idx].baseFare = newBase;
+            renderVehicleGrid();
+            alert("Vehicle Fare Updated!");
+        }
+
+        function saveAdminLogo() {
+            let fileInput = document.getElementById('adminLogoInput');
+            if(fileInput.files && fileInput.files[0]) {
+                let reader = new FileReader();
+                reader.onload = function(e) {
+                    customLogoUrl = e.target.result;
+                    localStorage.setItem('inride_logo', customLogoUrl);
+                    applyLogoToUI(customLogoUrl);
+                    alert("Logo Updated Successfully!");
+                };
+                reader.readAsDataURL(fileInput.files[0]);
+            }
+        }
+
+        function saveSurgeMultiplier() {
+            let pct = parseFloat(document.getElementById('surgePercentInput').value) || 0;
+            globalSurgeMultiplier = 1.0 + (pct / 100.0);
+            updateFareDisplay();
+            alert(`Surge Pricing of ${pct}% Applied Successfully!`);
+        }
+    </script>
+</body>
+</html>
